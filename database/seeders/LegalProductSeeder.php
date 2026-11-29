@@ -13,6 +13,16 @@ class LegalProductSeeder extends Seeder
 {
     public function run(): void
     {
+        foreach ([
+            ['category_name' => 'Peraturan Kalurahan', 'slug' => 'perkal'],
+            ['category_name' => 'SK Lurah', 'slug' => 'sk-lurah'],
+        ] as $category) {
+            DB::table('legal_product_categories')->updateOrInsert(
+                ['slug' => $category['slug']],
+                $category + ['updated_at' => now(), 'created_at' => now()],
+            );
+        }
+
         $items = [
             [
                 'title' => 'Peraturan Kalurahan Bimomartani tentang APBKal Tahun Anggaran 2026',

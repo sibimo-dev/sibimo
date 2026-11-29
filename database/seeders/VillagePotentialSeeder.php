@@ -10,6 +10,22 @@ class VillagePotentialSeeder extends Seeder
 {
     public function run(): void
     {
+        foreach ([
+            ['name' => 'UMKM', 'slug' => 'umkm'],
+            ['name' => 'Pertanian', 'slug' => 'pertanian'],
+            ['name' => 'Pariwisata', 'slug' => 'pariwisata'],
+            ['name' => 'BUMDes', 'slug' => 'bumdes'],
+        ] as $category) {
+            DB::table('village_potential_categories')->updateOrInsert(
+                ['slug' => $category['slug']],
+                $category,
+            );
+        }
+
+        foreach (['Agriculture' => 'pertanian', 'BUMDes' => 'bumdes', 'Tourism' => 'pariwisata', 'UMKM' => 'umkm'] as $old => $slug) {
+            DB::table('village_potentials')->where('category', $old)->update(['category' => $slug]);
+        }
+
         // Bersihkan data dummy generic lama jika ada
         DB::table('village_potentials')->where('slug', 'like', 'seed-potential-%')->delete();
 

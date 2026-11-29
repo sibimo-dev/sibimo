@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('village_potentials', function (Blueprint $table) {
             $table->id('potential_id');
-            $table->string('category', 100);
+            $table->string('category', 120);
             $table->string('title', 200);
             $table->string('slug', 220)->nullable()->unique();
             $table->string('short_desc', 255)->nullable();

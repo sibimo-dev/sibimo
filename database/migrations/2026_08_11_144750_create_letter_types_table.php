@@ -21,7 +21,7 @@ return new class extends Migration {
             $table->boolean('is_online')->default(false);
             $table->boolean('is_active')->default(true);
             $table->timestamps();
-            $table->foreignId('signer_id')->nullable()->constrained('staff', 'staff_id')->onDelete('set null');
+            $table->foreignId('signer_id')->nullable()->constrained('staffs')->nullOnDelete();
 
             $table->index(['category', 'is_active']);
             $table->index(['is_online', 'is_active']);

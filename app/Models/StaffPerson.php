@@ -72,14 +72,20 @@ class StaffPerson extends Model
             ->map(fn (StaffAssignment $a) => [
                 'id' => $a->id,
                 'position' => $a->position,
-                'region_name' => $a->rt?->number ?? $a->rw?->number,
+                'region_name' => $a->padukuhan?->name
+                    ?? $a->rw?->region?->name
+                    ?? $a->rt?->rw?->region?->name
+                    ?? $a->rt?->number
+                    ?? $a->rw?->number,
                 'start_date' => $a->start_date?->format('Y-m-d'),
                 'end_date' => $a->end_date?->format('Y-m-d'),
+                'term_end_date' => $a->term_end_date?->format('Y-m-d'),
                 'sk_number' => $a->sk_number,
                 'sk_date' => $a->sk_date?->format('Y-m-d'),
                 'sk_issuer' => $a->sk_issuer,
                 'sk_document' => $a->sk_document,
                 'sk_document_name' => $a->sk_document_name,
+                'is_signer' => (bool) $a->is_signer,
             ])->all();
     }
 }
