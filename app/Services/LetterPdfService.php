@@ -4,7 +4,8 @@ namespace App\Services;
 
 use App\Models\LetterRequest;
 use App\Models\LetterType;
-use App\Models\Staff;
+use App\Models\StaffAssignment;
+use App\Models\StaffPerson;
 use App\Models\FooterSetting;
 use App\Support\LetterNumberFormatter;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -312,7 +313,7 @@ class LetterPdfService
      *    - TTD Lurah => travel-permit-letter (kop lurah)
      *    - TTD Selain Lurah => travel-permit-letter-gov (kop pemerintahan)
      */
-    public function resolveTemplate(LetterRequest $letterRequest, ?\App\Models\Staff $overrideSigner = null): ?string
+    public function resolveTemplate(LetterRequest $letterRequest, ?StaffPerson $overrideSigner = null): ?string
     {
         $signer = $overrideSigner ?? $letterRequest->authorizedSigner ?? $letterRequest->letterType?->signer;
         $code = strtoupper((string) ($letterRequest->letterType?->code ?? ''));
@@ -333,42 +334,16 @@ class LetterPdfService
     {
         $letterRequest->loadMissing([
             'citizen',
-            'letterType.signer',
-            'authorizedSigner',
+            'letterType.signer.assignments',
+            'authorizedSigner.assignments',
             'attachments.letterTypeDocument',
         ]);
 
         $code = strtoupper((string) ($letterRequest->letterType?->code ?? ''));
         $form = $letterRequest->form_data ?? [];
         $citizen = $letterRequest->citizen;
-        // Preview harus tetap bisa menampilkan nama pejabat setelah otorisasi.
-        // Relasi authorizedSigner memakai scope khusus signer; fallback langsung
-        // ke Staff diperlukan untuk data lama/konfigurasi yang menyimpan pejabat
-        // sah pada tabel staff tetapi belum memiliki flag is_signer yang sama.
-        // $signer = $letterRequest->authorizedSigner ?? $letterRequest->letterType?->signer;
-        // if (! $signer && filled($letterRequest->authorized_by_signer_id)) {
-        //     $signer = Staff::query()->find($letterRequest->authorized_by_signer_id);
-        // }
-        // if (! $signer && filled($letterRequest->letterType?->signer_id)) {
-        //     $signer = Staff::query()->find($letterRequest->letterType->signer_id);
-        // }
-
-        $signer = $letterRequest->authorizedSigner;
-        
-        // Prioritaskan pejabat yang benar-benar melakukan otorisasi.
-        if (! $signer && filled($letterRequest->authorized_by_signer_id)) {
-            $signer = Staff::query()->find($letterRequest->authorized_by_signer_id);
-        }
-        
-        // Jika tidak ditemukan, gunakan signer bawaan jenis surat.
-        if (! $signer) {
-            $signer = $letterRequest->letterType?->signer;
-        }
-        
-        // Fallback terakhir berdasarkan signer_id.
-        if (! $signer && filled($letterRequest->letterType?->signer_id)) {
-            $signer = Staff::query()->find($letterRequest->letterType->signer_id);
-        }
+        // Semua pejabat surat berasal dari staffs; jabatan diperoleh dari assignments.
+        $signer = $letterRequest->authorizedSigner ?? $letterRequest->letterType?->signer;
 
         // Tidak fallback ke now(): kalau belum authorized_at, tanggal TTD tampil
         // placeholder titik-titik (lihat signature()).
@@ -3282,15 +3257,17 @@ class LetterPdfService
      */
     private function organizationLurahName(): ?string
     {
-        return Staff::query()
-            ->where('is_signer', false)
-            ->get(['name', 'position'])
-            ->first(function (Staff $staff): bool {
-                $position = mb_strtolower(trim((string) $staff->position));
+        return StaffAssignment::query()
+            ->active()
+            ->managed()
+            ->with('person')
+            ->get()
+            ->first(function (StaffAssignment $assignment): bool {
+                $position = mb_strtolower(trim((string) $assignment->position));
 
                 return str_starts_with($position, 'lurah') || str_contains($position, 'kepala desa');
             })
-            ?->name;
+            ?->person?->name;
     }
 
     private function signaturePrefix(?string $position, bool $direct = false): array
