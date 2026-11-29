@@ -2,7 +2,8 @@
 
 namespace Database\Seeders;
 
-use App\Models\Staff;
+use App\Models\StaffAssignment;
+use App\Models\StaffPerson;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Storage;
 
@@ -46,17 +47,7 @@ class StaffSeeder extends Seeder
         foreach ($staff as [$name, $position, $level, $description, $filename]) {
             $photoPath = $filename ? $photo($filename) : null;
 
-            Staff::updateOrCreate(
-                ['name' => $name, 'position' => $position, 'is_signer' => false],
-                [
-                    'level' => $level,
-                    'description' => $description,
-                    'photo' => $photoPath,
-                    'is_signer' => false,
-                ],
-            );
-
-            $person = \App\Models\StaffPerson::updateOrCreate(
+            $person = StaffPerson::updateOrCreate(
                 ['name' => $name],
                 [
                     'photo' => $photoPath,
@@ -72,7 +63,7 @@ class StaffSeeder extends Seeder
                 $padukuhanId = $hit?->region_id;
             }
 
-            \App\Models\StaffAssignment::updateOrCreate(
+            StaffAssignment::updateOrCreate(
                 [
                     'staff_id' => $person->id,
                     'position' => $position,

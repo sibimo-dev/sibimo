@@ -63,7 +63,7 @@ class RegionController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150', Rule::unique('regions', 'name')],
             'head_name' => 'nullable|string|max:150',
-            'head_staff_id' => 'nullable|integer|exists:staff,staff_id',
+            'head_staff_id' => 'nullable|integer|exists:staffs,id',
         ]);
 
         return response()->json([
@@ -78,7 +78,7 @@ class RegionController extends Controller
         $region->update($request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:150', Rule::unique('regions', 'name')->ignore($id, 'region_id')],
             'head_name' => 'nullable|string|max:150',
-            'head_staff_id' => 'nullable|integer|exists:staff,staff_id',
+            'head_staff_id' => 'nullable|integer|exists:staffs,id',
         ]));
 
         return response()->json([

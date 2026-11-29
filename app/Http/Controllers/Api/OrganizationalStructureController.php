@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Staff;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -316,10 +315,24 @@ class OrganizationalStructureController extends Controller
     
         if ($staffId) {
             $mine = $pool->where('staff_id', $staffId);
-            return $mine->firstWhere('position', $person['title']) ?? $mine->first();
+            return $mine->firstWhere('position', $person['title'])
+                ?? $mine->first(fn ($assignment) =>
+                    $this->normalizePosition($assignment->position) === $this->normalizePosition($person['title'] ?? '')
+                )
+                ?? $mine->first();
         }
     
-        return $pool->first(fn ($a) => $a->person?->name === $person['name'] && $a->position === $person['title']);
+        return $pool->first(fn ($a) =>
+            $a->person?->name === $person['name']
+            && $this->normalizePosition($a->position) === $this->normalizePosition($person['title'] ?? '')
+        );
+    }
+
+    private function normalizePosition(?string $position): string
+    {
+        $position = mb_strtolower(trim((string) $position));
+        $position = preg_replace('/\s+kalurahan\s+bimomartani\s*$/iu', '', $position);
+        return trim((string) preg_replace('/\s+/u', ' ', $position));
     }
     
     private function replaceStaff(Request $request, array $levels): void
@@ -335,7 +348,6 @@ class OrganizationalStructureController extends Controller
             $claimed = [];
             $seenDukuh = [];
             $obsoleteMedia = [];
-            $signatures = [];
     
             foreach ($levels as $level) {
                 foreach ($level['people'] as $p) {
@@ -347,9 +359,24 @@ class OrganizationalStructureController extends Controller
                     if ($isDukuh) {
                         $dukuhKey = $padukuhanKey !== '' ? $padukuhanKey : mb_strtolower($title);
                         if (isset($seenDukuh[$dukuhKey])) {
+                            $previous = $seenDukuh[$dukuhKey];
+                            $sameStaff = !empty($p['staff_id'])
+                                ? (int) $p['staff_id'] === $previous['staff_id']
+                                : mb_strtolower(trim((string) $p['name'])) === $previous['name'];
+
+                            // Halaman yang sudah terbuka bisa masih mengirim dua
+                            // assignment lama milik orang yang sama. Abaikan baris
+                            // duplikat itu; benturan antarpejabat tetap ditolak.
+                            if ($sameStaff) {
+                                continue;
+                            }
+
                             throw ValidationException::withMessages(['levels' => "Jabatan Dukuh di padukuhan tersebut hanya boleh punya satu penugasan aktif."]);
                         }
-                        $seenDukuh[$dukuhKey] = true;
+                        $seenDukuh[$dukuhKey] = [
+                            'staff_id' => (int) ($p['staff_id'] ?? 0),
+                            'name' => mb_strtolower(trim((string) $p['name'])),
+                        ];
                     }
     
                     $photo = $this->replacePhotoToken($p['photo'] ?? null, $photoFiles);
@@ -419,7 +446,6 @@ class OrganizationalStructureController extends Controller
                     }
     
                     $claimed[] = $assignment->id;
-                    if ($signature) $signatures[$person->name] = $signature;
                 }
             }
     
@@ -428,11 +454,6 @@ class OrganizationalStructureController extends Controller
             $yesterday = now()->subDay()->toDateString();
             $existing->reject(fn ($a) => in_array($a->id, $claimed, true))
                 ->each(fn ($a) => $a->update(['end_date' => $yesterday]));
-    
-            // Modul surat masih membaca tanda tangan dari tabel staff lama (baris is_signer = 1).
-            foreach ($signatures as $name => $url) {
-                Staff::query()->where('is_signer', true)->where('name', $name)->update(['signature_image' => $url]);
-            }
     
             $this->deleteMedia($this->collectMediaUrls($obsoleteMedia, 'profile/organization/'));
             $this->deleteMedia($this->collectMediaUrls($obsoleteMedia, 'profile/signatures/'));

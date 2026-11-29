@@ -11,7 +11,7 @@ use App\Models\LetterRequestAttachment;
 use App\Models\LetterRequestStatusHistory;
 use App\Models\LetterTypeDocument;
 use App\Models\LetterType;
-use App\Models\Staff;
+use App\Models\StaffPerson;
 use App\Services\DeathTemplateService;
 use App\Services\LetterPdfService;
 use App\Services\SignatureSpecimenNormalizer;
@@ -50,9 +50,11 @@ class LetterRequestController extends Controller
         ])
         ->with([
             'letterType:letter_type_id,letter_name,category,blade_view,signer_id',
-            'letterType.signer:staff_id,name,position',
+            'letterType.signer:id,name,signature_image',
+            'letterType.signer.assignments',
             'verifier:user_id,full_name',
-            'authorizedSigner:staff_id,name,position',
+            'authorizedSigner:id,name,signature_image',
+            'authorizedSigner.assignments',
         ])
         ->latest('submitted_at')
         ->get();
@@ -147,11 +149,11 @@ class LetterRequestController extends Controller
     )
     {
         $letterRequest = LetterRequest::query()
-            ->with(['citizen', 'letterType.signer', 'verifier', 'authorizedSigner'])
+            ->with(['citizen', 'letterType.signer.assignments', 'verifier', 'authorizedSigner.assignments'])
             ->findOrFail($letterRequest_id);
 
         if ($request->filled('signer_id')) {
-            $signer = Staff::find($request->input('signer_id'));
+            $signer = StaffPerson::with('assignments')->find($request->input('signer_id'));
             if ($signer) {
                 $letterRequest->setRelation('authorizedSigner', $signer);
             }
@@ -432,7 +434,7 @@ class LetterRequestController extends Controller
             'status'                 => ['required', Rule::in(['authorized', 'rejected'])],
             'notes'                  => ['nullable', 'string'],
             // FIX #2: hapus 'nullable' agar required_if benar-benar enforce
-            'authorized_by_signer_id' => ['required_if:status,authorized', 'exists:staff,staff_id'],
+            'authorized_by_signer_id' => ['required_if:status,authorized', 'exists:staffs,id'],
             'signature_type'          => ['required_if:status,authorized', Rule::in(['digital', 'manual'])],
             'with_stamp'              => ['sometimes', 'boolean'],
         ]);
@@ -448,7 +450,7 @@ class LetterRequestController extends Controller
         // ini menjadi pejabat lain.
         if ($validated['status'] === 'authorized'
             && in_array(strtoupper((string) $letterRequest->letterType?->code), ['SKTA', 'SKTH'], true)) {
-            $signer = Staff::query()->find($validated['authorized_by_signer_id']);
+            $signer = StaffPerson::with('assignments')->find($validated['authorized_by_signer_id']);
             $position = mb_strtolower(trim((string) $signer?->position));
             $isLurah = (str_starts_with($position, 'lurah') || str_contains($position, 'kepala desa'))
                 && !str_contains($position, 'urusan')
