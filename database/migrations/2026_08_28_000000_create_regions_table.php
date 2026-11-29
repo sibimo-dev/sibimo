@@ -3,7 +3,6 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
@@ -13,7 +12,7 @@ return new class extends Migration
             $table->id('region_id');
             $table->string('name');
             $table->string('head_name')->nullable();
-            $table->foreignId('head_staff_id')->nullable()->constrained('staff', 'staff_id')->nullOnDelete();
+            $table->foreignId('head_staff_id')->nullable()->constrained('staffs')->nullOnDelete();
             $table->unsignedInteger('rw_count')->default(0);
             $table->unsignedInteger('rt_count')->default(0);
             $table->unsignedInteger('kk_count')->default(0);
@@ -23,13 +22,6 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        // Data master awal. Koroulon Lor tetap dipertahankan; Purwobinangun
-        // merupakan padukuhan tambahan yang dipakai struktur organisasi.
-        DB::table('regions')->insert([
-            'name' => 'PURWOBINANGUN',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
     }
 
     public function down(): void

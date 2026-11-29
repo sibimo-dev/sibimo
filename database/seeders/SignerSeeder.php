@@ -3,15 +3,18 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
+use App\Models\StaffAssignment;
+use App\Models\StaffPerson;
 
 class SignerSeeder extends Seeder
 {
     public function run(): void
     {
-        // Signer harus memakai nama dan jabatan yang sama dengan struktur
-        // organisasi pada StaffSeeder. Data ini dipisahkan di tabel staff
-        // melalui flag is_signer agar tetap kompatibel dengan relasi lama.
+        // Penandatangan adalah penugasan pada data orang yang sama dengan struktur.
+        if (StaffPerson::query()->count() === 0) {
+            $this->call(StaffSeeder::class);
+        }
+
         $signers = [
             ['name' => 'Tutik Wahyuningsih, S.Sos., M.AP', 'position' => 'Lurah Kalurahan Bimomartani', 'level' => 'Lurah', 'description' => 'Memimpin penyelenggaraan pemerintahan kalurahan.'],
             ['name' => 'Yudi Priyo Utomo, SE', 'position' => 'Carik', 'level' => 'Carik', 'description' => 'Membantu Lurah dalam tata usaha dan pelayanan administrasi.'],
@@ -23,54 +26,20 @@ class SignerSeeder extends Seeder
             ['name' => 'Rifai Nurmansyah, S.Pd., M.Pd', 'position' => 'Jagabaya', 'level' => 'Kepala Seksi', 'description' => 'Bertanggung jawab atas ketentraman dan ketertiban wilayah.'],
         ];
 
-        DB::transaction(function () use ($signers): void {
-            $existingIds = DB::table('staff')
-                ->where('is_signer', true)
-                ->orderBy('staff_id')
-                ->pluck('staff_id')
-                ->values();
+        StaffAssignment::query()->where('is_signer', true)->update(['is_signer' => false]);
 
-            $signerIds = [];
-
-            foreach ($signers as $index => $signer) {
-                // Reuse signer lama berdasarkan urutan agar foreign key pada
-                // request dan tipe surat tetap dapat dipertahankan.
-                $staffId = $existingIds->get($index);
-                $attributes = [
-                    ...$signer,
-                    'is_signer' => true,
-                    'photo' => null,
-                    'updated_at' => now(),
-                ];
-
-                if ($staffId) {
-                    DB::table('staff')->where('staff_id', $staffId)->update($attributes);
-                } else {
-                    $staffId = DB::table('staff')->insertGetId([
-                        ...$attributes,
-                        'created_at' => now(),
-                    ], 'staff_id');
-                }
-
-                $signerIds[] = $staffId;
-            }
-
-            $primarySignerId = $signerIds[0];
-            $obsoleteIds = $existingIds->diff($signerIds)->values();
-
-            if ($obsoleteIds->isNotEmpty()) {
-                DB::table('letter_requests')
-                    ->whereIn('authorized_by_signer_id', $obsoleteIds->all())
-                    ->update(['authorized_by_signer_id' => $primarySignerId]);
-
-                DB::table('letter_types')
-                    ->whereIn('signer_id', $obsoleteIds->all())
-                    ->update(['signer_id' => $primarySignerId]);
-
-                DB::table('staff')
-                    ->whereIn('staff_id', $obsoleteIds->all())
-                    ->delete();
-            }
-        });
+        foreach ($signers as $signer) {
+            $person = StaffPerson::query()->firstOrCreate(['name' => $signer['name']]);
+            $assignment = StaffAssignment::query()->active()
+                ->where('staff_id', $person->id)
+                ->where('position', $signer['position'])
+                ->first();
+            $assignment ??= StaffAssignment::query()->create([
+                'staff_id' => $person->id,
+                'position' => $signer['position'],
+                'start_date' => today()->toDateString(),
+            ]);
+            $assignment->update(['is_signer' => true, 'description' => $signer['description']]);
+        }
     }
 }

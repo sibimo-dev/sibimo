@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Staff;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -99,6 +98,9 @@ class OrganizationalStructureController extends Controller
             'former_officials.*.padukuhan' => ['nullable', 'string', 'max:100'],
             'former_officials.*.start_year' => ['required', 'integer', 'between:1900,2100'],
             'former_officials.*.end_year' => ['required', 'integer', 'between:1900,2100', 'gte:former_officials.*.start_year'],
+            'former_officials.*.start_date' => ['nullable', 'date'],
+            'former_officials.*.end_date' => ['nullable', 'date', 'after_or_equal:former_officials.*.start_date'],
+            'former_officials.*.term_end_date' => ['nullable', 'date'],
             'former_officials.*.desc' => ['nullable', 'string', 'max:500'],
             'show_former_officials' => ['nullable', 'boolean'],
             'sk_documents.*' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:5120'],
@@ -121,6 +123,7 @@ class OrganizationalStructureController extends Controller
             '*.people.*.name' => ['required', 'string'],
             '*.people.*.title' => ['required', 'string'],
             '*.people.*.desc' => ['nullable', 'string'],
+            '*.people.*.is_signer' => ['nullable', 'boolean'],
             '*.people.*.photo' => ['nullable', 'string'],
             '*.people.*.signature' => ['nullable', 'string'],
             '*.people.*.start_year' => ['nullable', 'integer', 'between:1900,2100'],
@@ -141,7 +144,7 @@ class OrganizationalStructureController extends Controller
     }
 
     /**
-     * Sinkronkan tabel staff (non-penandatangan) dengan payload tanpa menghapus semuanya.
+     * Sinkronkan tabel staffs (non-penandatangan) dengan payload tanpa menghapus semuanya.
      * Baris yang sudah ada diperbarui di tempat supaya staff_id tetap sama dan tautan
      * regions.head_staff_id tidak menjadi NULL. Hanya baris yang benar-benar dihapus
      * admin yang di-delete.
@@ -316,10 +319,24 @@ class OrganizationalStructureController extends Controller
     
         if ($staffId) {
             $mine = $pool->where('staff_id', $staffId);
-            return $mine->firstWhere('position', $person['title']) ?? $mine->first();
+            return $mine->firstWhere('position', $person['title'])
+                ?? $mine->first(fn ($assignment) =>
+                    $this->normalizePosition($assignment->position) === $this->normalizePosition($person['title'] ?? '')
+                )
+                ?? $mine->first();
         }
     
-        return $pool->first(fn ($a) => $a->person?->name === $person['name'] && $a->position === $person['title']);
+        return $pool->first(fn ($a) =>
+            $a->person?->name === $person['name']
+            && $this->normalizePosition($a->position) === $this->normalizePosition($person['title'] ?? '')
+        );
+    }
+
+    private function normalizePosition(?string $position): string
+    {
+        $position = mb_strtolower(trim((string) $position));
+        $position = preg_replace('/\s+kalurahan\s+bimomartani\s*$/iu', '', $position);
+        return trim((string) preg_replace('/\s+/u', ' ', $position));
     }
     
     private function replaceStaff(Request $request, array $levels): void
@@ -335,7 +352,6 @@ class OrganizationalStructureController extends Controller
             $claimed = [];
             $seenDukuh = [];
             $obsoleteMedia = [];
-            $signatures = [];
     
             foreach ($levels as $level) {
                 foreach ($level['people'] as $p) {
@@ -347,9 +363,24 @@ class OrganizationalStructureController extends Controller
                     if ($isDukuh) {
                         $dukuhKey = $padukuhanKey !== '' ? $padukuhanKey : mb_strtolower($title);
                         if (isset($seenDukuh[$dukuhKey])) {
+                            $previous = $seenDukuh[$dukuhKey];
+                            $sameStaff = !empty($p['staff_id'])
+                                ? (int) $p['staff_id'] === $previous['staff_id']
+                                : mb_strtolower(trim((string) $p['name'])) === $previous['name'];
+
+                            // Halaman yang sudah terbuka bisa masih mengirim dua
+                            // assignment lama milik orang yang sama. Abaikan baris
+                            // duplikat itu; benturan antarpejabat tetap ditolak.
+                            if ($sameStaff) {
+                                continue;
+                            }
+
                             throw ValidationException::withMessages(['levels' => "Jabatan Dukuh di padukuhan tersebut hanya boleh punya satu penugasan aktif."]);
                         }
-                        $seenDukuh[$dukuhKey] = true;
+                        $seenDukuh[$dukuhKey] = [
+                            'staff_id' => (int) ($p['staff_id'] ?? 0),
+                            'name' => mb_strtolower(trim((string) $p['name'])),
+                        ];
                     }
     
                     $photo = $this->replacePhotoToken($p['photo'] ?? null, $photoFiles);
@@ -410,6 +441,11 @@ class OrganizationalStructureController extends Controller
                         'sk_document' => $this->replaceSkToken($p['sk_document'] ?? null, $skFiles),
                         'sk_document_name' => $p['sk_document_name'] ?? null,
                         'position_history' => $history,
+                        // Payload dari admin versi lama tidak memiliki is_signer;
+                        // pertahankan nilai yang sudah tersimpan pada assignment.
+                        'is_signer' => array_key_exists('is_signer', $p)
+                            ? (bool) $p['is_signer']
+                            : (bool) ($assignment?->is_signer ?? false),
                     ];
     
                     if ($assignment) {
@@ -419,7 +455,6 @@ class OrganizationalStructureController extends Controller
                     }
     
                     $claimed[] = $assignment->id;
-                    if ($signature) $signatures[$person->name] = $signature;
                 }
             }
     
@@ -428,11 +463,6 @@ class OrganizationalStructureController extends Controller
             $yesterday = now()->subDay()->toDateString();
             $existing->reject(fn ($a) => in_array($a->id, $claimed, true))
                 ->each(fn ($a) => $a->update(['end_date' => $yesterday]));
-    
-            // Modul surat masih membaca tanda tangan dari tabel staff lama (baris is_signer = 1).
-            foreach ($signatures as $name => $url) {
-                Staff::query()->where('is_signer', true)->where('name', $name)->update(['signature_image' => $url]);
-            }
     
             $this->deleteMedia($this->collectMediaUrls($obsoleteMedia, 'profile/organization/'));
             $this->deleteMedia($this->collectMediaUrls($obsoleteMedia, 'profile/signatures/'));
@@ -462,6 +492,7 @@ class OrganizationalStructureController extends Controller
             'sk_document' => $a->sk_document,
             'sk_document_name' => $a->sk_document_name,
             'position_history' => $a->position_history ?? [],
+            'is_signer' => (bool) $a->is_signer,
             'rt_number' => $a->rt?->number,
             'rw_number' => $a->rw?->number ?? $a->rt?->rw?->number,
             'padukuhan' => $a->padukuhan?->name ?? $a->rw?->region?->name ?? $a->rt?->rw?->region?->name,

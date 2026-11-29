@@ -6,6 +6,7 @@ use App\Support\AdditionalLetterTemplateCatalog;
 use App\Support\LetterClassificationIndexCatalog;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use App\Models\StaffAssignment;
 
 class LetterTypeSeeder extends Seeder
 {
@@ -26,23 +27,22 @@ class LetterTypeSeeder extends Seeder
 
     public function run(): void
     {
-        $defaultSignerId = DB::table('staff')
+        $signerRows = StaffAssignment::query()
+            ->active()
             ->where('is_signer', true)
-            ->orderBy('staff_id')
-            ->value('staff_id');
-
-        $signerRows = DB::table('staff')
-            ->where('is_signer', true)
-            ->get(['staff_id', 'position']);
+            ->with('person')
+            ->orderBy('id')
+            ->get();
+        $defaultSignerId = $signerRows->first()?->staff_id;
 
         $signerIdsByRole = [
-            'lurah' => $signerRows->first(fn ($staff) => str_contains(mb_strtolower((string) $staff->position), 'lurah'))?->staff_id,
-            'carik' => $signerRows->first(fn ($staff) => str_contains(mb_strtolower((string) $staff->position), 'carik'))?->staff_id,
-            'kaur danarta' => $signerRows->first(fn ($staff) => str_contains(mb_strtolower((string) $staff->position), 'danarta'))?->staff_id,
-            'kaur tata laksana' => $signerRows->first(fn ($staff) => str_contains(mb_strtolower((string) $staff->position), 'tata laksana'))?->staff_id,
-            'kamituwa' => $signerRows->first(fn ($staff) => str_contains(mb_strtolower((string) $staff->position), 'kamituwa'))?->staff_id,
-            'ulu-ulu' => $signerRows->first(fn ($staff) => str_contains(str_replace(' ', '', mb_strtolower((string) $staff->position)), 'ulu-ulu'))?->staff_id,
-            'jagabaya' => $signerRows->first(fn ($staff) => str_contains(mb_strtolower((string) $staff->position), 'jagabaya'))?->staff_id,
+            'lurah' => $signerRows->first(fn ($assignment) => str_contains(mb_strtolower((string) $assignment->position), 'lurah'))?->staff_id,
+            'carik' => $signerRows->first(fn ($assignment) => str_contains(mb_strtolower((string) $assignment->position), 'carik'))?->staff_id,
+            'kaur danarta' => $signerRows->first(fn ($assignment) => str_contains(mb_strtolower((string) $assignment->position), 'danarta'))?->staff_id,
+            'kaur tata laksana' => $signerRows->first(fn ($assignment) => str_contains(mb_strtolower((string) $assignment->position), 'tata laksana'))?->staff_id,
+            'kamituwa' => $signerRows->first(fn ($assignment) => str_contains(mb_strtolower((string) $assignment->position), 'kamituwa'))?->staff_id,
+            'ulu-ulu' => $signerRows->first(fn ($assignment) => str_contains(str_replace(' ', '', mb_strtolower((string) $assignment->position)), 'ulu-ulu'))?->staff_id,
+            'jagabaya' => $signerRows->first(fn ($assignment) => str_contains(mb_strtolower((string) $assignment->position), 'jagabaya'))?->staff_id,
         ];
 
         // Posisi penandatangan mengikuti konfigurasi template. Jika role
@@ -58,6 +58,9 @@ class LetterTypeSeeder extends Seeder
             'SKK' => 'jagabaya',
             'SKJ' => 'kaur tata laksana',
             'SKCK' => 'lurah',
+            'SKTA' => 'lurah',
+            'SKTH' => 'lurah',
+            'SKC' => 'jagabaya',
             'SPKTP' => 'kaur tata laksana',
             'SPKIA' => 'kaur tata laksana',
             'SRBBM' => 'kaur tata laksana',
