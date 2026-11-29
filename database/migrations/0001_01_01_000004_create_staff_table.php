@@ -7,26 +7,28 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration {
     public function up(): void
     {
-        Schema::create('staff', function (Blueprint $table) {
-            $table->id('staff_id');
+        // Filename dipertahankan supaya riwayat migration lama tetap dikenali.
+        // Pada instalasi baru, tabel orang kanonis adalah `staffs`.
+        Schema::create('staffs', function (Blueprint $table) {
+            $table->id();
+            $table->string('nik', 20)->nullable()->unique();
             $table->string('name', 100);
-            $table->string('position', 100);
-            $table->string('level', 150)->nullable();
-            $table->text('description')->nullable();
-            $table->unsignedSmallInteger('start_year')->nullable();
-            $table->unsignedSmallInteger('end_year')->nullable();
-            $table->string('photo', 255)->nullable();
-            $table->string('signature_image', 255)->nullable();
-            $table->boolean('is_signer')->default(false);
+            $table->string('phone', 20)->nullable();
+            $table->string('photo')->nullable();
+            $table->string('signature_image')->nullable();
+            $table->string('gender', 20)->nullable();
+            $table->date('birth_date')->nullable();
+            $table->string('education', 50)->nullable();
+            $table->string('major', 100)->nullable();
+            $table->string('school_name', 150)->nullable();
+            $table->unsignedSmallInteger('graduation_year')->nullable();
             $table->timestamps();
-
-            $table->index(['is_signer', 'name']);
-            $table->index('level');
+            $table->softDeletes();
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('staff');
+        Schema::dropIfExists('staffs');
     }
 };

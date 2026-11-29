@@ -64,5 +64,22 @@ class CitizenSeeder extends Seeder
                 ],
             );
         }
+
+        $regions = DB::table('regions')->get(['region_id', 'name']);
+        foreach ($regions as $region) {
+            $rtMap = DB::table('rts')
+                ->join('rws', 'rws.id', '=', 'rts.rw_id')
+                ->where('rws.region_id', $region->region_id)
+                ->get(['rts.id', 'rts.number'])
+                ->unique(fn (object $rt): int => (int) $rt->number);
+
+            foreach ($rtMap as $rt) {
+                DB::table('citizens')
+                    ->whereNull('rt_id')
+                    ->whereRaw('LOWER(TRIM(address)) = ?', [mb_strtolower(trim($region->name))])
+                    ->whereRaw('CAST(rt AS UNSIGNED) = ?', [(int) $rt->number])
+                    ->update(['rt_id' => $rt->id]);
+            }
+        }
     }
 }

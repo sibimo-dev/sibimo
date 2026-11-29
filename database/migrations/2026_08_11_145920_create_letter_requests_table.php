@@ -21,7 +21,7 @@ return new class extends Migration {
             $table->enum('signature_type', ['manual', 'digital'])->nullable();
             $table->boolean('with_stamp')->default(true);
             $table->foreignId('verified_by')->nullable()->constrained('users', 'user_id');
-            $table->foreignId('authorized_by_signer_id')->nullable()->constrained('staff', 'staff_id');
+            $table->foreignId('authorized_by_signer_id')->nullable()->constrained('staffs');
             $table->enum('source', ['Online', 'Manual (Kelurahan)'])->default('Manual (Kelurahan)');
             $table->text('notes')->nullable();
             $table->foreignId('authorized_by')->nullable()->constrained('users', 'user_id');

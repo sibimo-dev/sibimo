@@ -98,6 +98,9 @@ class OrganizationalStructureController extends Controller
             'former_officials.*.padukuhan' => ['nullable', 'string', 'max:100'],
             'former_officials.*.start_year' => ['required', 'integer', 'between:1900,2100'],
             'former_officials.*.end_year' => ['required', 'integer', 'between:1900,2100', 'gte:former_officials.*.start_year'],
+            'former_officials.*.start_date' => ['nullable', 'date'],
+            'former_officials.*.end_date' => ['nullable', 'date', 'after_or_equal:former_officials.*.start_date'],
+            'former_officials.*.term_end_date' => ['nullable', 'date'],
             'former_officials.*.desc' => ['nullable', 'string', 'max:500'],
             'show_former_officials' => ['nullable', 'boolean'],
             'sk_documents.*' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:5120'],
@@ -120,6 +123,7 @@ class OrganizationalStructureController extends Controller
             '*.people.*.name' => ['required', 'string'],
             '*.people.*.title' => ['required', 'string'],
             '*.people.*.desc' => ['nullable', 'string'],
+            '*.people.*.is_signer' => ['nullable', 'boolean'],
             '*.people.*.photo' => ['nullable', 'string'],
             '*.people.*.signature' => ['nullable', 'string'],
             '*.people.*.start_year' => ['nullable', 'integer', 'between:1900,2100'],
@@ -140,7 +144,7 @@ class OrganizationalStructureController extends Controller
     }
 
     /**
-     * Sinkronkan tabel staff (non-penandatangan) dengan payload tanpa menghapus semuanya.
+     * Sinkronkan tabel staffs (non-penandatangan) dengan payload tanpa menghapus semuanya.
      * Baris yang sudah ada diperbarui di tempat supaya staff_id tetap sama dan tautan
      * regions.head_staff_id tidak menjadi NULL. Hanya baris yang benar-benar dihapus
      * admin yang di-delete.
@@ -437,6 +441,11 @@ class OrganizationalStructureController extends Controller
                         'sk_document' => $this->replaceSkToken($p['sk_document'] ?? null, $skFiles),
                         'sk_document_name' => $p['sk_document_name'] ?? null,
                         'position_history' => $history,
+                        // Payload dari admin versi lama tidak memiliki is_signer;
+                        // pertahankan nilai yang sudah tersimpan pada assignment.
+                        'is_signer' => array_key_exists('is_signer', $p)
+                            ? (bool) $p['is_signer']
+                            : (bool) ($assignment?->is_signer ?? false),
                     ];
     
                     if ($assignment) {
@@ -483,6 +492,7 @@ class OrganizationalStructureController extends Controller
             'sk_document' => $a->sk_document,
             'sk_document_name' => $a->sk_document_name,
             'position_history' => $a->position_history ?? [],
+            'is_signer' => (bool) $a->is_signer,
             'rt_number' => $a->rt?->number,
             'rw_number' => $a->rw?->number ?? $a->rt?->rw?->number,
             'padukuhan' => $a->padukuhan?->name ?? $a->rw?->region?->name ?? $a->rt?->rw?->region?->name,
