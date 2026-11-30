@@ -19,8 +19,6 @@ class StaffPerson extends Model
         return ['birth_date' => 'date:Y-m-d'];
     }
 
-    protected $appends = ['staff_id', 'position'];
-
     // Compatibility API: surat masih memakai nama field staff_id, tetapi nilainya
     // sekarang selalu berasal dari primary key staffs.id.
     public function getStaffIdAttribute(): int
