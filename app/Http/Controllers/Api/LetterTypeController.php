@@ -15,7 +15,7 @@ class LetterTypeController extends Controller
     public function index(): JsonResponse
     {
         $letterTypes = LetterType::query()
-            ->with(['signer'])
+            ->with(['signer.currentSignerAssignment'])
             ->withCount('documents')
             ->latest()
             ->get();
@@ -55,7 +55,7 @@ class LetterTypeController extends Controller
     public function show(int $letterType_id): JsonResponse
     {
         $letterType = LetterType::query()
-            ->with(['signer', 'documents', 'fields'])
+            ->with(['signer.currentSignerAssignment', 'documents', 'fields'])
             ->withCount('documents')
             ->findOrFail($letterType_id);
 

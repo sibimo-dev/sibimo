@@ -17,11 +17,14 @@ return new class extends Migration {
             $table->decimal('latitude', 10, 7)->nullable();
             $table->decimal('longitude', 10, 7)->nullable();
             $table->enum('status', ['Submitted', 'In Progress', 'Resolved', 'Rejected'])->default('Submitted');
+            $table->boolean('is_published')->default(false);
             $table->text('resolution_description')->nullable();
             $table->timestamp('submitted_at')->nullable();
             $table->timestamp('resolved_at')->nullable();
 
             $table->index('status');
+            $table->index(['is_published', 'submitted_at']);
+            $table->index('submitted_at');
             $table->index('category');
         });
     }

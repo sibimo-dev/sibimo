@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
     'latitude',
     'longitude',
     'status',
+    'is_published',
     'submitted_at',
     'resolved_at',
     'resolution_description',
@@ -52,6 +53,7 @@ class Complaint extends Model
     protected function casts(): array
     {
         return [
+            'is_published' => 'boolean',
             'submitted_at' => 'datetime',
             'resolved_at' => 'datetime',
         ];

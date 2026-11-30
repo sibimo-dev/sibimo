@@ -17,6 +17,7 @@ use App\Support\LetterNumberFormatter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -478,6 +479,18 @@ class PublicLetterController extends Controller
         ]);
     }
 
+    public function sharedLookup(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['token' => ['required', 'string', 'max:4096']]);
+        $letterRequest = $this->letterRequestFromShareToken($validated['token']);
+        $letterRequest->loadMissing('letterType');
+
+        return response()->json([
+            'success' => true,
+            'data' => [$this->lookupPayload($letterRequest)],
+        ]);
+    }
+
     public function pdf(
         Request $request,
         string $request_code,
@@ -503,6 +516,62 @@ class PublicLetterController extends Controller
             ], 422);
         }
 
+        return $this->renderPublicPdf($request, $letterRequest, $pdfService, $deathTemplateService);
+    }
+
+    public function sharedPdf(
+        Request $request,
+        LetterPdfService $pdfService,
+        DeathTemplateService $deathTemplateService,
+    ) {
+        $validated = $request->validate([
+            'token' => ['required', 'string', 'max:4096'],
+            'download' => ['sometimes', 'boolean'],
+        ]);
+        $letterRequest = $this->letterRequestFromShareToken($validated['token'])
+            ->load(['citizen', 'letterType.signer', 'verifier', 'authorizedSigner']);
+
+        if (! in_array($letterRequest->status, ['authorized', 'completed'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'PDF belum tersedia karena pengajuan belum disetujui.',
+            ], 422);
+        }
+
+        return $this->renderPublicPdf($request, $letterRequest, $pdfService, $deathTemplateService);
+    }
+
+    private function letterRequestFromShareToken(string $token): LetterRequest
+    {
+        try {
+            $payload = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR);
+        } catch (\Throwable) {
+            throw ValidationException::withMessages([
+                'token' => 'Tautan akses tidak valid atau sudah kedaluwarsa. Minta admin mengirim tautan baru.',
+            ]);
+        }
+
+        if (! is_array($payload)
+            || empty($payload['request_code'])
+            || empty($payload['expires_at'])
+            || (int) $payload['expires_at'] < now()->timestamp) {
+            throw ValidationException::withMessages([
+                'token' => 'Tautan akses tidak valid atau sudah kedaluwarsa. Minta admin mengirim tautan baru.',
+            ]);
+        }
+
+        return LetterRequest::query()
+            ->where('request_code', $payload['request_code'])
+            ->whereHas('letterType', fn ($query) => $query->where('is_online', true)->whereIn('code', self::ONLINE_CODES))
+            ->firstOrFail();
+    }
+
+    private function renderPublicPdf(
+        Request $request,
+        LetterRequest $letterRequest,
+        LetterPdfService $pdfService,
+        DeathTemplateService $deathTemplateService,
+    ) {
         $code = strtoupper((string) ($letterRequest->letterType?->code ?? ''));
         $bladeView = (string) ($letterRequest->letterType?->blade_view ?? '');
 
