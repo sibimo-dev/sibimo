@@ -45,7 +45,7 @@ class LetterRequestController extends Controller
             'request_code' => $letterRequest->request_code,
             'expires_at' => $expiresAt->timestamp,
         ], JSON_THROW_ON_ERROR));
-        $url = rtrim((string) config('app.app_url'), '/')
+        $url = rtrim((string) config('app.public_url'), '/')
             . '/my-documents?access=' . rawurlencode($token);
 
         return response()->json([
