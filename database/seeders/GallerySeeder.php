@@ -10,6 +10,18 @@ class GallerySeeder extends Seeder
 {
     public function run(): void
     {
+        foreach ([
+            ['name' => 'Musyawarah', 'slug' => 'musyawarah'],
+            ['name' => 'Kegiatan Sosial', 'slug' => 'kegiatan-sosial'],
+            ['name' => 'Pembangunan', 'slug' => 'pembangunan'],
+            ['name' => 'Budaya', 'slug' => 'budaya'],
+        ] as $category) {
+            DB::table('gallery_categories')->updateOrInsert(
+                ['slug' => $category['slug']],
+                $category,
+            );
+        }
+
         $userIds = DB::table('users')->pluck('user_id');
         $galleryImages = [
             'gallery-01.jpg',

@@ -28,7 +28,7 @@ class Region extends Model
 
     public function headStaff()
     {
-        return $this->belongsTo(Staff::class, 'head_staff_id', 'staff_id');
+        return $this->belongsTo(StaffPerson::class, 'head_staff_id', 'id');
     }
 
     public function rws()
@@ -36,7 +36,7 @@ class Region extends Model
         return $this->hasMany(Rw::class, 'region_id', 'region_id');
     }
 
-    // Kalau Kepala Dusun sudah ditunjuk dari tabel staff, nama yang tampil mengikuti staff.
+    // Kalau Kepala Dusun sudah ditunjuk dari data orang, nama mengikuti tabel staffs.
     // Kalau belum, tetap memakai teks lama di kolom head_name.
     // Dengan begini halaman Data Wilayah dan halaman profil tidak perlu diubah.
     protected function headName(): Attribute

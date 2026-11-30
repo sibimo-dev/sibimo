@@ -4,7 +4,8 @@ namespace App\Services;
 
 use App\Models\LetterRequest;
 use App\Models\LetterType;
-use App\Models\Staff;
+use App\Models\StaffAssignment;
+use App\Models\StaffPerson;
 use App\Models\FooterSetting;
 use App\Support\LetterNumberFormatter;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -312,7 +313,7 @@ class LetterPdfService
      *    - TTD Lurah => travel-permit-letter (kop lurah)
      *    - TTD Selain Lurah => travel-permit-letter-gov (kop pemerintahan)
      */
-    public function resolveTemplate(LetterRequest $letterRequest, ?\App\Models\Staff $overrideSigner = null): ?string
+    public function resolveTemplate(LetterRequest $letterRequest, ?StaffPerson $overrideSigner = null): ?string
     {
         $signer = $overrideSigner ?? $letterRequest->authorizedSigner ?? $letterRequest->letterType?->signer;
         $code = strtoupper((string) ($letterRequest->letterType?->code ?? ''));
@@ -333,25 +334,16 @@ class LetterPdfService
     {
         $letterRequest->loadMissing([
             'citizen',
-            'letterType.signer',
-            'authorizedSigner',
+            'letterType.signer.assignments',
+            'authorizedSigner.assignments',
             'attachments.letterTypeDocument',
         ]);
 
         $code = strtoupper((string) ($letterRequest->letterType?->code ?? ''));
         $form = $letterRequest->form_data ?? [];
         $citizen = $letterRequest->citizen;
-        // Preview harus tetap bisa menampilkan nama pejabat setelah otorisasi.
-        // Relasi authorizedSigner memakai scope khusus signer; fallback langsung
-        // ke Staff diperlukan untuk data lama/konfigurasi yang menyimpan pejabat
-        // sah pada tabel staff tetapi belum memiliki flag is_signer yang sama.
+        // Semua pejabat surat berasal dari staffs; jabatan diperoleh dari assignments.
         $signer = $letterRequest->authorizedSigner ?? $letterRequest->letterType?->signer;
-        if (! $signer && filled($letterRequest->authorized_by_signer_id)) {
-            $signer = Staff::query()->find($letterRequest->authorized_by_signer_id);
-        }
-        if (! $signer && filled($letterRequest->letterType?->signer_id)) {
-            $signer = Staff::query()->find($letterRequest->letterType->signer_id);
-        }
 
         // Tidak fallback ke now(): kalau belum authorized_at, tanggal TTD tampil
         // placeholder titik-titik (lihat signature()).
@@ -3146,44 +3138,91 @@ class LetterPdfService
         return $this->imageBase64($pathOrUrl);
     }
 
+
     private function imageBase64(?string $pathOrUrl): ?string
     {
         if (blank($pathOrUrl)) {
             return null;
         }
 
-        // Kalau sudah berupa data-URI, langsung kembalikan.
+        // Jika sudah berupa data URI, langsung kembalikan.
         if (str_starts_with($pathOrUrl, 'data:')) {
             return $pathOrUrl;
         }
 
-        // Bersihkan query string / fragment.
-        $clean = strtok($pathOrUrl, '?#');
+        $path = $pathOrUrl;
 
-        // Ubah URL relatif ke path absolut di public/.
-        if (str_starts_with($clean, '/')) {
-            $absPath = public_path(ltrim($clean, '/'));
-        } elseif (preg_match('#^https?://#', $clean)) {
-            // URL absolut: ambil hanya path-nya (strip host:port) ke public/.
-            // Tidak pakai url('/') karena tidak reliable di CLI / queue context.
-            $parsed  = parse_url($clean);
-            $absPath = public_path(ltrim($parsed['path'] ?? '', '/'));
+        // Jika berupa URL, ambil path setelah /storage/.
+        if (preg_match('#^https?://#i', $path)) {
+            $urlPath = parse_url($path, PHP_URL_PATH);
+
+            if (! $urlPath || ! str_starts_with($urlPath, '/storage/')) {
+                return null;
+            }
+
+            $path = substr($urlPath, strlen('/storage/'));
         } else {
-            $absPath = $clean;
+            $path = ltrim($path, '/');
+
+            if (str_starts_with($path, 'storage/')) {
+                $path = substr($path, strlen('storage/'));
+            }
         }
 
-        if (! is_file($absPath) || ! is_readable($absPath)) {
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+
+        if (! $disk->exists($path)) {
             return null;
         }
 
-        $mime = mime_content_type($absPath) ?: 'image/png';
+        $content = $disk->get($path);
+        $mime = $disk->mimeType($path) ?: 'image/png';
 
         if (! str_starts_with($mime, 'image/')) {
             return null;
         }
 
-        return "data:{$mime};base64," . base64_encode(file_get_contents($absPath));
+        return "data:{$mime};base64," . base64_encode($content);
     }
+
+    // private function imageBase64(?string $pathOrUrl): ?string
+    // {
+    //     if (blank($pathOrUrl)) {
+    //         return null;
+    //     }
+
+    //     // Kalau sudah berupa data-URI, langsung kembalikan.
+    //     if (str_starts_with($pathOrUrl, 'data:')) {
+    //         return $pathOrUrl;
+    //     }
+
+    //     // Bersihkan query string / fragment.
+    //     $clean = strtok($pathOrUrl, '?#');
+
+    //     // Ubah URL relatif ke path absolut di public/.
+    //     if (str_starts_with($clean, '/')) {
+    //         $absPath = public_path(ltrim($clean, '/'));
+    //     } elseif (preg_match('#^https?://#', $clean)) {
+    //         // URL absolut: ambil hanya path-nya (strip host:port) ke public/.
+    //         // Tidak pakai url('/') karena tidak reliable di CLI / queue context.
+    //         $parsed  = parse_url($clean);
+    //         $absPath = public_path(ltrim($parsed['path'] ?? '', '/'));
+    //     } else {
+    //         $absPath = $clean;
+    //     }
+
+    //     if (! is_file($absPath) || ! is_readable($absPath)) {
+    //         return null;
+    //     }
+
+    //     $mime = mime_content_type($absPath) ?: 'image/png';
+
+    //     if (! str_starts_with($mime, 'image/')) {
+    //         return null;
+    //     }
+
+    //     return "data:{$mime};base64," . base64_encode(file_get_contents($absPath));
+    // }
 
     /**
      * Gambar tanda tangan digital hanya boleh dirender bila surat sudah
@@ -3218,15 +3257,17 @@ class LetterPdfService
      */
     private function organizationLurahName(): ?string
     {
-        return Staff::query()
-            ->where('is_signer', false)
-            ->get(['name', 'position'])
-            ->first(function (Staff $staff): bool {
-                $position = mb_strtolower(trim((string) $staff->position));
+        return StaffAssignment::query()
+            ->active()
+            ->managed()
+            ->with('person')
+            ->get()
+            ->first(function (StaffAssignment $assignment): bool {
+                $position = mb_strtolower(trim((string) $assignment->position));
 
                 return str_starts_with($position, 'lurah') || str_contains($position, 'kepala desa');
             })
-            ?->name;
+            ?->person?->name;
     }
 
     private function signaturePrefix(?string $position, bool $direct = false): array

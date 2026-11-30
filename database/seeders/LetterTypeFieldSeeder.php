@@ -12,6 +12,9 @@ class LetterTypeFieldSeeder extends Seeder
 
     public function run(): void
     {
+        // Bersihkan field yang sudah dihapus dari definisi surat.
+        DB::table('letter_type_fields')->where('field_key', 'anak_ke_jenazah')->delete();
+
     // SURAT KETERANGAN
         $this->seedForCode('SKBK', [ // Surat Keterangan Belum Kawin
             ['label' => 'Tempat Lahir', 'key' => 'tempat_lahir', 'type' => 'text'],
