@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 
 class StaffPerson extends Model
 {
@@ -11,6 +12,7 @@ class StaffPerson extends Model
 
     protected $table = 'staffs';
     protected $guarded = [];
+    protected $appends = ['staff_id', 'position'];
 
     protected function casts(): array
     {
@@ -49,6 +51,23 @@ class StaffPerson extends Model
     public function assignments()
     {
         return $this->hasMany(StaffAssignment::class, 'staff_id');
+    }
+
+    public function currentSignerAssignment()
+    {
+        return $this->hasOne(StaffAssignment::class, 'staff_id')
+            ->where('is_signer', true)
+            ->latestOfMany('id');
+    }
+
+    protected function staffId(): Attribute
+    {
+        return Attribute::get(fn () => (int) $this->getKey());
+    }
+
+    protected function position(): Attribute
+    {
+        return Attribute::get(fn () => $this->currentSignerAssignment?->position);
     }
 
     public function bioPayload(): array

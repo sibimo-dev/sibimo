@@ -7,16 +7,27 @@ use App\Models\StaffAssignment;
 use App\Models\StaffPerson;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class SignerController extends Controller
 {
     public function index(): JsonResponse
     {
-        $signers = StaffPerson::query()
-            ->whereHas('assignments', fn ($query) => $query->active()->where('is_signer', true))
-            ->with(['assignments' => fn ($query) => $query->active()->where('is_signer', true)->orderByDesc('start_date')])
-            ->orderBy('name')
-            ->get();
+        $signers = StaffAssignment::query()
+            ->active()
+            ->where('is_signer', true)
+            ->with('person:id,name,signature_image')
+            ->orderByDesc('start_date')
+            ->get()
+            ->filter(fn (StaffAssignment $assignment) => $assignment->person !== null)
+            ->unique('staff_id')
+            ->map(fn (StaffAssignment $assignment) => [
+                'staff_id' => (int) $assignment->staff_id,
+                'name' => $assignment->person->name,
+                'position' => $assignment->position,
+                'signature_image' => $assignment->person->signature_image,
+            ])
+            ->values();
 
         return response()->json([
             'success' => true,
@@ -32,18 +43,22 @@ class SignerController extends Controller
             'position' => ['required', 'string', 'max:100'],
         ]);
 
-        $person = StaffPerson::query()->firstOrCreate(['name' => $validated['name']]);
-        $assignment = StaffAssignment::query()->active()
-            ->where('staff_id', $person->id)
-            ->where('position', $validated['position'])
-            ->first();
-        $assignment ??= StaffAssignment::query()->create([
-            'staff_id' => $person->id,
-            'position' => $validated['position'],
-            'start_date' => today()->toDateString(),
-        ]);
-        $assignment->update(['is_signer' => true]);
-        $signer = $person->load(['assignments' => fn ($query) => $query->active()->where('is_signer', true)]);
+        $signer = DB::transaction(function () use ($validated) {
+            $person = StaffPerson::create(['name' => $validated['name']]);
+            $assignment = StaffAssignment::create([
+                'staff_id' => $person->id,
+                'position' => $validated['position'],
+                'start_date' => today()->toDateString(),
+                'is_signer' => true,
+            ]);
+
+            return [
+                'staff_id' => (int) $person->id,
+                'name' => $person->name,
+                'position' => $assignment->position,
+                'signature_image' => $person->signature_image,
+            ];
+        });
 
         return response()->json([
             'success' => true,
@@ -54,22 +69,34 @@ class SignerController extends Controller
 
     public function update(Request $request, int $signer_id): JsonResponse
     {
-        $signer = StaffPerson::query()
-            ->whereHas('assignments', fn ($query) => $query->active()->where('is_signer', true))
-            ->with(['assignments' => fn ($query) => $query->active()->where('is_signer', true)])
-            ->findOrFail($signer_id);
+        $person = StaffPerson::findOrFail($signer_id);
+        $assignment = StaffAssignment::query()
+            ->active()
+            ->where('staff_id', $signer_id)
+            ->where('is_signer', true)
+            ->orderByDesc('start_date')
+            ->firstOrFail();
 
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:100'],
             'position' => ['sometimes', 'required', 'string', 'max:100'],
         ]);
 
-        if (array_key_exists('name', $validated)) {
-            $signer->update(['name' => $validated['name']]);
-        }
-        if (array_key_exists('position', $validated)) {
-            $signer->assignments->each(fn (StaffAssignment $assignment) => $assignment->update(['position' => $validated['position']]));
-        }
+        DB::transaction(function () use ($person, $assignment, $validated) {
+            if (array_key_exists('name', $validated)) {
+                $person->update(['name' => $validated['name']]);
+            }
+            if (array_key_exists('position', $validated)) {
+                $assignment->update(['position' => $validated['position']]);
+            }
+        });
+
+        $signer = [
+            'staff_id' => (int) $person->id,
+            'name' => $validated['name'] ?? $person->name,
+            'position' => $validated['position'] ?? $assignment->position,
+            'signature_image' => $person->signature_image,
+        ];
 
         return response()->json([
             'success' => true,
@@ -80,10 +107,11 @@ class SignerController extends Controller
 
     public function destroy(int $signer_id): JsonResponse
     {
-        $signer = StaffPerson::query()
-            ->whereHas('assignments', fn ($query) => $query->active()->where('is_signer', true))
-            ->findOrFail($signer_id);
-        $signer->assignments()->active()->where('is_signer', true)->update(['is_signer' => false]);
+        StaffAssignment::query()
+            ->active()
+            ->where('staff_id', $signer_id)
+            ->where('is_signer', true)
+            ->update(['is_signer' => false]);
 
         return response()->json([
             'success' => true,
