@@ -69,7 +69,7 @@ class LetterRequest extends Model
 
     public function authorizedSigner()
     {
-        return $this->belongsTo(Signer::class, 'authorized_by_signer_id', 'staff_id');
+        return $this->belongsTo(StaffPerson::class, 'authorized_by_signer_id', 'id');
     }
 
     public function attachments()

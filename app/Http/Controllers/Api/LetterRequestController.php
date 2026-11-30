@@ -11,13 +11,14 @@ use App\Models\LetterRequestAttachment;
 use App\Models\LetterRequestStatusHistory;
 use App\Models\LetterTypeDocument;
 use App\Models\LetterType;
-use App\Models\Staff;
+use App\Models\StaffPerson;
 use App\Services\DeathTemplateService;
 use App\Services\LetterPdfService;
 use App\Services\SignatureSpecimenNormalizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -25,6 +26,37 @@ use Illuminate\Validation\ValidationException;
 
 class LetterRequestController extends Controller
 {
+    public function shareLink(int $letterRequest_id): JsonResponse
+    {
+        $letterRequest = LetterRequest::query()->with('letterType')->findOrFail($letterRequest_id);
+        if (! $letterRequest->letterType?->is_online) {
+            throw ValidationException::withMessages([
+                'status' => 'Tautan akses WhatsApp hanya tersedia untuk pengajuan layanan online.',
+            ]);
+        }
+        if (! in_array($letterRequest->status, ['authorized', 'completed', 'rejected'], true)) {
+            throw ValidationException::withMessages([
+                'status' => 'Tautan WhatsApp hanya tersedia untuk pengajuan yang sudah disetujui, selesai, atau ditolak.',
+            ]);
+        }
+
+        $expiresAt = now()->addDays(30);
+        $token = Crypt::encryptString(json_encode([
+            'request_code' => $letterRequest->request_code,
+            'expires_at' => $expiresAt->timestamp,
+        ], JSON_THROW_ON_ERROR));
+        $url = rtrim((string) config('app.public_url'), '/')
+            . '/my-documents?access=' . rawurlencode($token);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'url' => $url,
+                'expires_at' => $expiresAt->toIso8601String(),
+            ],
+        ]);
+    }
+
     public function index(): JsonResponse
     {
         $letterRequests = LetterRequest::query()
@@ -50,9 +82,11 @@ class LetterRequestController extends Controller
         ])
         ->with([
             'letterType:letter_type_id,letter_name,category,blade_view,signer_id',
-            'letterType.signer:staff_id,name,position',
+            'letterType.signer:id,name,signature_image',
+            'letterType.signer.currentSignerAssignment',
             'verifier:user_id,full_name',
-            'authorizedSigner:staff_id,name,position',
+            'authorizedSigner:id,name,signature_image',
+            'authorizedSigner.currentSignerAssignment',
         ])
         ->latest('submitted_at')
         ->get();
@@ -125,9 +159,9 @@ class LetterRequestController extends Controller
     {
         $letterRequest = LetterRequest::query()
             ->with([
-                'letterType.signer',
+                'letterType.signer.currentSignerAssignment',
                 'verifier',
-                'authorizedSigner',
+                'authorizedSigner.currentSignerAssignment',
                 'attachments.letterTypeDocument',
             ])
             ->findOrFail($letterRequest_id);
@@ -147,11 +181,11 @@ class LetterRequestController extends Controller
     )
     {
         $letterRequest = LetterRequest::query()
-            ->with(['citizen', 'letterType.signer', 'verifier', 'authorizedSigner'])
+            ->with(['citizen', 'letterType.signer.currentSignerAssignment', 'verifier', 'authorizedSigner.currentSignerAssignment'])
             ->findOrFail($letterRequest_id);
 
         if ($request->filled('signer_id')) {
-            $signer = Staff::find($request->input('signer_id'));
+            $signer = StaffPerson::query()->with('currentSignerAssignment')->find($request->input('signer_id'));
             if ($signer) {
                 $letterRequest->setRelation('authorizedSigner', $signer);
             }
@@ -238,7 +272,7 @@ class LetterRequestController extends Controller
                 }
 
                 $letterRequest = LetterRequest::query()
-                    ->with(['citizen', 'letterType.signer', 'verifier', 'authorizedSigner'])
+                    ->with(['citizen', 'letterType.signer.currentSignerAssignment', 'verifier', 'authorizedSigner.currentSignerAssignment'])
                     ->find((int) $id);
 
                 if (! $letterRequest) {
@@ -407,9 +441,9 @@ class LetterRequestController extends Controller
 
         $letterRequest->load([
             'citizen',
-            'letterType.signer',
+            'letterType.signer.currentSignerAssignment',
             'verifier',
-            'authorizedSigner',
+            'authorizedSigner.currentSignerAssignment',
             'attachments.letterTypeDocument',
             'statusHistories',
         ]);
@@ -432,7 +466,7 @@ class LetterRequestController extends Controller
             'status'                 => ['required', Rule::in(['authorized', 'rejected'])],
             'notes'                  => ['nullable', 'string'],
             // FIX #2: hapus 'nullable' agar required_if benar-benar enforce
-            'authorized_by_signer_id' => ['required_if:status,authorized', 'exists:staff,staff_id'],
+            'authorized_by_signer_id' => ['required_if:status,authorized', 'exists:staffs,id'],
             'signature_type'          => ['required_if:status,authorized', Rule::in(['digital', 'manual'])],
             'with_stamp'              => ['sometimes', 'boolean'],
         ]);
@@ -448,7 +482,7 @@ class LetterRequestController extends Controller
         // ini menjadi pejabat lain.
         if ($validated['status'] === 'authorized'
             && in_array(strtoupper((string) $letterRequest->letterType?->code), ['SKTA', 'SKTH'], true)) {
-            $signer = Staff::query()->find($validated['authorized_by_signer_id']);
+            $signer = StaffPerson::query()->with('currentSignerAssignment')->find($validated['authorized_by_signer_id']);
             $position = mb_strtolower(trim((string) $signer?->position));
             $isLurah = (str_starts_with($position, 'lurah') || str_contains($position, 'kepala desa'))
                 && !str_contains($position, 'urusan')
@@ -505,9 +539,9 @@ class LetterRequestController extends Controller
 
         $letterRequest->load([
             'citizen',
-            'letterType.signer',
+            'letterType.signer.currentSignerAssignment',
             'verifier',
-            'authorizedSigner',
+            'authorizedSigner.currentSignerAssignment',
             'attachments.letterTypeDocument',
             'statusHistories',
         ]);

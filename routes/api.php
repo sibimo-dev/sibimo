@@ -72,6 +72,8 @@ Route::prefix('public')->group(function () {
         Route::post('/letter-requests', [PublicLetterController::class, 'store']);
         Route::post('/letter-requests/lookup', [PublicLetterController::class, 'lookup']);
         Route::post('/letter-requests/{request_code}/pdf', [PublicLetterController::class, 'pdf']);
+        Route::post('/letter-requests/shared-lookup', [PublicLetterController::class, 'sharedLookup']);
+        Route::post('/letter-requests/shared-pdf', [PublicLetterController::class, 'sharedPdf']);
     });
 });
 
@@ -215,6 +217,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     });
 
     Route::middleware('permission:pengelolaan-surat|verifikasi-surat|otorisasi-surat')->get(
+        'letter-requests/{letterRequest_id}/share-link',
+        [LetterRequestController::class, 'shareLink'],
+    )->whereNumber('letterRequest_id');
+
+    Route::middleware('permission:pengelolaan-surat|verifikasi-surat|otorisasi-surat')->get(
         'letter-requests/bundle/pdf',
         [LetterRequestController::class, 'bundlePdf'],
     );
@@ -235,9 +242,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     );
 
     // Pengaduan
+    Route::get('complaints/filter-options', [ComplaintController::class, 'filterOptions']);
     Route::apiResource('complaints', ComplaintController::class)
         ->parameters(['complaints' => 'complaint_id']);
     Route::post('complaints/{complaint_id}/status', [ComplaintController::class, 'updateStatus']);
+    Route::post('complaints/{complaint_id}/publish', [ComplaintController::class, 'publish']);
     Route::get('complaints/{complaint_id}/status-histories', [ComplaintController::class, 'statusHistories']);
     Route::post('complaints/{complaint_id}/attachments', [ComplaintController::class, 'storeAttachment']);
     Route::get('complaints/{complaint_id}/attachments', [ComplaintController::class, 'attachments']);

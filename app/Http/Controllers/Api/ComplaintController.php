@@ -13,15 +13,29 @@ use App\Models\ComplaintAttachment;
 use App\Models\ComplaintStatusHistory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Support\Carbon;
 
 class ComplaintController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        $filters = $request->validate([
+            'year' => ['nullable', 'integer', 'between:1900,2100'],
+            'month' => ['nullable', 'integer', 'between:1,12'],
+        ]);
+
         // Daftar hanya membutuhkan data ringkas. Lampiran dan riwayat status
         // diambil oleh endpoint detail masing-masing agar tabel tidak memuat
         // payload relasi besar untuk setiap baris.
         $complaints = Complaint::query()
+            ->when(isset($filters['year']), function ($query) use ($filters) {
+                $start = Carbon::create($filters['year'], $filters['month'] ?? 1, 1)->startOfDay();
+                $end = $start->copy()->addMonths(isset($filters['month']) ? 1 : 12);
+
+                return $query->where('submitted_at', '>=', $start)
+                    ->where('submitted_at', '<', $end);
+            })
+            ->when(!isset($filters['year']) && isset($filters['month']), fn ($query) => $query->whereMonth('submitted_at', $filters['month']))
             ->select([
                 'complaint_id',
                 'reporter_name',
@@ -33,6 +47,7 @@ class ComplaintController extends Controller
                 'latitude',
                 'longitude',
                 'status',
+                'is_published',
                 'submitted_at',
                 'resolved_at',
             ])
@@ -43,6 +58,24 @@ class ComplaintController extends Controller
             'success' => true,
             'message' => 'Data pengaduan berhasil diambil.',
             'data' => $complaints,
+        ]);
+    }
+
+    public function filterOptions(): JsonResponse
+    {
+        $years = Complaint::query()
+            ->whereNotNull('submitted_at')
+            ->selectRaw('YEAR(submitted_at) as year')
+            ->distinct()
+            ->orderByDesc('year')
+            ->pluck('year')
+            ->map(fn ($year) => (int) $year)
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Pilihan filter aduan berhasil diambil.',
+            'data' => $years,
         ]);
     }
 
@@ -104,7 +137,29 @@ class ComplaintController extends Controller
     public function destroy(int $complaint_id): JsonResponse
     {
         $complaint = Complaint::findOrFail($complaint_id);
-        $complaint->delete();
+        $attachmentPaths = ComplaintAttachment::query()
+            ->where('complaint_id', $complaint_id)
+            ->pluck('file_path');
+
+        DB::transaction(function () use ($complaint, $complaint_id) {
+            ComplaintAttachment::where('complaint_id', $complaint_id)->delete();
+            ComplaintStatusHistory::where('complaint_id', $complaint_id)->delete();
+            $complaint->delete();
+        });
+
+        foreach ($attachmentPaths as $filePath) {
+            $path = parse_url((string) $filePath, PHP_URL_PATH);
+            $storagePrefix = '/storage/';
+            $position = is_string($path) ? strpos($path, $storagePrefix) : false;
+            if ($position === false) {
+                continue;
+            }
+
+            $relativePath = substr($path, $position + strlen($storagePrefix));
+            if ($relativePath !== '' && !str_contains($relativePath, '..')) {
+                Storage::disk('public')->delete($relativePath);
+            }
+        }
 
         return response()->json([
             'success' => true,
@@ -115,6 +170,7 @@ class ComplaintController extends Controller
     public function indexPublic(): JsonResponse
     {
         $complaints = Complaint::query()
+            ->where('is_published', true)
             ->select(['complaint_id', 'reporter_name', 'reporter_phone', 'category', 'title', 'description', 'location', 'latitude', 'longitude', 'status', 'resolution_description', 'submitted_at', 'resolved_at'])
             ->with(['attachments', 'resolutionAttachments'])
             ->latest('submitted_at')
@@ -129,6 +185,7 @@ class ComplaintController extends Controller
     public function showPublic(int $complaint_id): JsonResponse
     {
         $complaint = Complaint::query()
+            ->where('is_published', true)
             ->select(['complaint_id', 'reporter_name', 'reporter_phone', 'category', 'title', 'description', 'location', 'latitude', 'longitude', 'status', 'resolution_description', 'submitted_at', 'resolved_at'])
             ->with(['attachments', 'resolutionAttachments', 'statusHistories'])
             ->findOrFail($complaint_id);
@@ -153,6 +210,7 @@ class ComplaintController extends Controller
         ]);
 
         $validated['status'] = 'Submitted';
+        $validated['is_published'] = false;
         $validated['submitted_at'] = now();
 
         $complaint = Complaint::create($validated);
@@ -210,11 +268,13 @@ class ComplaintController extends Controller
         ]);
 
         $isResolved = $validated['status'] === 'Resolved';
-
         $history = DB::transaction(function () use ($request, $complaint, $validated, $isResolved) {
             $data = [
                 'status' => $validated['status'],
                 'resolved_at' => $isResolved ? ($complaint->resolved_at ?? now()) : null,
+                // Saving in admin stages the changes. They only become public
+                // again after an explicit Publish Aduan action.
+                'is_published' => false,
             ];
             if (in_array($validated['status'], ['Resolved', 'Rejected']) && !empty($validated['resolution_description'])) {
                 $data['resolution_description'] = trim($validated['resolution_description']);
@@ -250,6 +310,18 @@ class ComplaintController extends Controller
                 'complaint' => $complaint->load('attachments', 'resolutionAttachments'),
                 'history' => $history,
             ],
+        ]);
+    }
+
+    public function publish(int $complaint_id): JsonResponse
+    {
+        $complaint = Complaint::findOrFail($complaint_id);
+        $complaint->update(['is_published' => true]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Aduan berhasil dipublikasikan.',
+            'data' => $complaint,
         ]);
     }
 

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Staff;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -335,7 +334,6 @@ class OrganizationalStructureController extends Controller
             $claimed = [];
             $seenDukuh = [];
             $obsoleteMedia = [];
-            $signatures = [];
     
             foreach ($levels as $level) {
                 foreach ($level['people'] as $p) {
@@ -419,7 +417,6 @@ class OrganizationalStructureController extends Controller
                     }
     
                     $claimed[] = $assignment->id;
-                    if ($signature) $signatures[$person->name] = $signature;
                 }
             }
     
@@ -428,11 +425,6 @@ class OrganizationalStructureController extends Controller
             $yesterday = now()->subDay()->toDateString();
             $existing->reject(fn ($a) => in_array($a->id, $claimed, true))
                 ->each(fn ($a) => $a->update(['end_date' => $yesterday]));
-    
-            // Modul surat masih membaca tanda tangan dari tabel staff lama (baris is_signer = 1).
-            foreach ($signatures as $name => $url) {
-                Staff::query()->where('is_signer', true)->where('name', $name)->update(['signature_image' => $url]);
-            }
     
             $this->deleteMedia($this->collectMediaUrls($obsoleteMedia, 'profile/organization/'));
             $this->deleteMedia($this->collectMediaUrls($obsoleteMedia, 'profile/signatures/'));

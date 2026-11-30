@@ -66,7 +66,7 @@ class LetterType extends Model
 
     public function signer()
     {
-        return $this->belongsTo(Signer::class, 'signer_id', 'staff_id');
+        return $this->belongsTo(StaffPerson::class, 'signer_id', 'id');
     }
 
     public function numberSequences()

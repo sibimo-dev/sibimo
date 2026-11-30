@@ -21,6 +21,7 @@ class ComplaintSeeder extends Seeder
                     'category' => ['Infrastructure', 'Public Service', 'Environment', 'Security', 'Other'][$i % 5],
                     'description' => 'Aduan contoh untuk pengujian sistem SIBIMO.',
                     'status' => $status,
+                    'is_published' => true,
                     'submitted_at' => now(),
                     'resolved_at' => in_array($status, ['Resolved', 'Rejected']) ? now() : null,
                 ],
