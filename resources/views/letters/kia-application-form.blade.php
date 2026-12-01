@@ -80,18 +80,16 @@
 </head>
 <body>
 
-<table class="kia-kop">
-    <tr>
-        <td class="kia-logo"><img src="{{ $logo }}" alt="Logo Kabupaten Sleman"></td>
-        <td class="kia-kop-text">
-            <div class="kia-k1">PEMERINTAH KABUPATEN SLEMAN</div>
-            <div class="kia-k2">DINAS KEPENDUDUKAN DAN PENCATATAN SIPIL</div>
-            <div class="kia-k3">Jalan KRT Pringgodiningrat No. 3 Beran, Tridadi, Sleman, DIY, 55511</div>
-            <div class="kia-k3">Telepon (0274) 868362, Faksimile (0274) 868945</div>
-            <div class="kia-k3">website : www.capil.slemankab.go.id, E-mail : dukcapil@slemankab.go.id</div>
-        </td>
-    </tr>
-</table>
+@include('letters.partials.kop-image', [
+    'kopPreset' => 'kia',
+    'kop' => [
+        'line1'     => 'PEMERINTAH KABUPATEN SLEMAN',
+        'line2'     => 'DINAS KEPENDUDUKAN DAN PENCATATAN SIPIL',
+        'address'   => 'Jalan KRT Pringgodiningrat No. 3 Beran, Tridadi, Sleman, DIY, 55511',
+        'contact'   => 'Telepon (0274) 868362, Faksimile (0274) 868945',
+        'web_email' => 'website : www.capil.slemankab.go.id, E-mail : dukcapil@slemankab.go.id',
+    ],
+])
 <div class="kia-line"></div>
 
 <div class="kia-judul">
@@ -134,18 +132,18 @@
 
 <div class="kia-cut">&#9986; potong di sini</div>
 
-<table class="kia-kop" style="margin-top:6pt">
-    <tr>
-        <td class="kia-logo"><img src="{{ $logo }}" alt="Logo Kabupaten Sleman"></td>
-        <td class="kia-kop-text">
-            <div class="kia-k1">PEMERINTAH KABUPATEN SLEMAN</div>
-            <div class="kia-k2">DINAS KEPENDUDUKAN DAN PENCATATAN SIPIL</div>
-            <div class="kia-k3">Jalan KRT Pringgodiningrat No. 3 Beran, Tridadi, Sleman, DIY, 55511</div>
-            <div class="kia-k3">Telepon (0274) 868362, Faksimile (0274) 868945</div>
-            <div class="kia-k3">website : www.capil.slemankab.go.id, E-mail : dukcapil@slemankab.go.id</div>
-        </td>
-    </tr>
-</table>
+<div style="margin-top:6pt">
+@include('letters.partials.kop-image', [
+    'kopPreset' => 'kia',
+    'kop' => [
+        'line1'     => 'PEMERINTAH KABUPATEN SLEMAN',
+        'line2'     => 'DINAS KEPENDUDUKAN DAN PENCATATAN SIPIL',
+        'address'   => 'Jalan KRT Pringgodiningrat No. 3 Beran, Tridadi, Sleman, DIY, 55511',
+        'contact'   => 'Telepon (0274) 868362, Faksimile (0274) 868945',
+        'web_email' => 'website : www.capil.slemankab.go.id, E-mail : dukcapil@slemankab.go.id',
+    ],
+])
+</div>
 <div class="kia-line"></div>
 
 <div class="kia-receipt-title">TANDA BUKTI PENERIMAAN PERMOHONAN KIA</div>

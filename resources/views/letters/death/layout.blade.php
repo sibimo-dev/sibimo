@@ -75,20 +75,7 @@
 </head>
 <body>
     @if ($include_kop ?? true)
-        <table class="kop">
-            <tr>
-                <td class="kop-logo"><img src="{{ $logo ?? '' }}" alt="Logo Kabupaten Sleman"></td>
-                <td class="kop-text">
-                    <div class="kop-1">{{ $kop['line1'] ?? '' }}</div>
-                    <div class="kop-2">{{ $kop['line2'] ?? '' }}</div>
-                    <div class="kop-3">{{ $kop['line3'] ?? '' }}</div>
-                    <div class="aksara"><img src="{{ $kop['aksara'] ?? '' }}" alt="Aksara Jawa"></div>
-                    <div class="kop-info">{{ $kop['address'] ?? '' }}</div>
-                    <div class="kop-info">{{ $kop['contact'] ?? '' }}</div>
-                    <div class="kop-info">Email : {{ $kop['email'] ?? '' }}</div>
-                </td>
-            </tr>
-        </table>
+        @include('letters.partials.kop-image', ['kopPreset' => 'death'])
         <div class="kop-line"></div>
     @endif
 
