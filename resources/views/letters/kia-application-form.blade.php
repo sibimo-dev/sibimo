@@ -56,7 +56,7 @@
         .kia-receipt-title { text-align: center; font-weight: bold; margin-top: 4pt; font-size: 10pt; }
         table.kia-receipt { width: 100%; border-collapse: collapse; }
         table.kia-receipt td { padding: 2pt 4pt 2pt 0; vertical-align: bottom; font-size: 9.5pt; }
-        .kia-sign-box2 .s-space { height: 28pt; }
+        .kia-sign-box2 .s-space { height: 68pt; }
         .kia-r-row { position: relative; padding: 2pt 0; font-size: 9.5pt; }
         .kia-r-row .kia-lbl { display: inline-block; width: 70pt; white-space: nowrap; }
         .kia-r-row .kia-colon { position: absolute; left: 70pt; top: 2pt; }
@@ -75,7 +75,6 @@
             padding: 2pt 5pt;
             font-size: 9.5pt;
         }
-        .kia-sign-box2 .s-space { height: 28pt; }
         .kia-sign-box2 .s-line { border-bottom: 1px solid #000; height: 12pt; width: 130pt; }
     </style>
 </head>
@@ -166,8 +165,8 @@
             <div class="kia-sign-box2">
                 <div>Sleman, {{ $kia['date'] }}</div>
                 <div>Petugas</div>
-                <div class="s-space"></div>
-                <div class="s-line">{{ $kia['officer_name'] ?? '' }}&nbsp;</div>
+                <div class="s-space">@include('letters.partials.signature-image')</div>
+                <div class="s-line">{{ $signature['name'] ?? $kia['officer_name'] ?? '' }}&nbsp;</div>
             </div>
         </td>
     </tr>
