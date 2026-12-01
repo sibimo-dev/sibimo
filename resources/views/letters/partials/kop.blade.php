@@ -26,45 +26,8 @@
     $kopLine2 = $kop['line2'] ?? 'KAPANEWON NGEMPLAK';
     $kopLine3 = $kop['line3'] ?? ($kopVariant === 'lurah' ? 'KALURAHAN BIMOMARTANI' : 'PEMERINTAH KALURAHAN BIMOMARTANI');
 @endphp
-@if (($kop['type'] ?? 'kalurahan') === 'dukcapil')
-    <table class="kop kop-dukcapil">
-        <tr>
-            <td class="kop-logo">
-                <img src="{{ $logo ?? '' }}" alt="Logo Kabupaten Sleman">
-            </td>
-            <td class="kop-text">
-                <div class="kopd-1">{{ $kop['line1'] ?? '' }}</div>
-                <div class="kopd-2">{{ $kop['line2'] ?? '' }}</div>
-                <div class="kopd-info">{{ $kop['address'] ?? '' }}</div>
-                <div class="kopd-info">{{ $kop['contact'] ?? '' }}</div>
-                <div class="kopd-info">{{ $kop['web_email'] ?? '' }}</div>
-            </td>
-        </tr>
-    </table>
-    <div class="kop-line dukcapil"></div>
-@else
-    <table class="kop kop-{{ $kopVariant }}">
-        <tr>
-            <td class="kop-logo">
-                <img src="{{ $logo ?? '' }}" alt="Logo Kabupaten Sleman">
-            </td>
-            <td class="kop-text">
-                <div class="kop-1">{{ $kopLine1 }}</div>
-                <div class="kop-2">{{ $kopLine2 }}</div>
-                <div class="kop-3">{{ $kopLine3 }}</div>
-                @hasSection('hide_aksara')
-                @else
-                    @if (!empty($kop['aksara']))
-                        <div class="kop-aksara {{ $kopVariant === 'lurah' ? 'lurah' : '' }}"><img src="{{ $kop['aksara'] }}" alt=""></div>
-                    @endif
-                @endif
-                <div class="kop-info">{{ $kop['address'] ?? '' }}</div>
-                <div class="kop-info">{{ $kop['contact'] ?? '' }}</div>
-                @if (!empty($kop['email']))
-                    <div class="kop-email">Email : {{ $kop['email'] }}</div>
-                @endif
-            </td>
-        </tr>
-    </table>
-    <div class="kop-line"></div>
-@endif
+@include('letters.partials.kop-image', [
+    'kopPreset' => 'unified',
+    'kop'       => array_merge($kop ?? [], ['line1' => $kopLine1, 'line2' => $kopLine2, 'line3' => $kopLine3]),
+])
+<div class="kop-line {{ ($kop['type'] ?? 'kalurahan') === 'dukcapil' ? 'dukcapil' : '' }}"></div>

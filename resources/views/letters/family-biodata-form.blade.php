@@ -218,7 +218,8 @@
         table.foot td { vertical-align: top; font-size: 6pt; padding: 0 4pt; }
         table.foot td.pernyataan { border: 1px solid #000; padding: 2pt 4pt; }
         .pernyataan-title { font-weight: bold; text-decoration: underline; }
-        .ttd-space { height: 72pt; }
+        /* 56pt (~2 cm): cukup untuk TTD/stempel, dan footer tetap muat 1 halaman (72pt melebihi ±9pt) */
+        .ttd-space { height: 56pt; }
         table.foot .signature-space { text-align: left; }
         table.foot .signature-space .signature-image { width: auto !important; max-width: 150pt !important; max-height: 1.6cm !important; margin: 0 !important; }
         .ttd-title { font-weight: bold; }
@@ -229,15 +230,17 @@
     {{-- ===== KOP ===== --}}
     <table class="kop">
         <tr>
-            <td style="width:32%; text-align:right; padding-right:0.3cm; vertical-align:middle;">
-                @if(!empty($logo))<img src="{{ $logo }}" style="height:1.4cm;">@endif
-            </td>
-            <td style="width:36%; white-space:nowrap;">
-                <div class="kop-title">DINAS KEPENDUDUKAN DAN PENCATATAN SIPIL</div>
-                <div class="kop-sub">
-                    Jalan : KRT Pringgodiningrat No 3 Beran - Tridadi - Sleman Daerah Istimewa Yogyakarta<br>
-                    Telp. (0274) 868 362 Kode Pos 55511
-                </div>
+            <td style="width:68%; vertical-align:middle;">
+                @include('letters.partials.kop-image', [
+                    'kopPreset' => 'biodata',
+                    'kop' => [
+                        'line1' => 'DINAS KEPENDUDUKAN DAN PENCATATAN SIPIL',
+                        'sub'   => [
+                            'Jalan : KRT Pringgodiningrat No 3 Beran - Tridadi - Sleman Daerah Istimewa Yogyakarta',
+                            'Telp. (0274) 868 362 Kode Pos 55511',
+                        ],
+                    ],
+                ])
             </td>
             <td style="width:32%; vertical-align: top;">
                 <div class="kode-form">{{ $kodeForm ?? 'F-1.01' }}</div>
