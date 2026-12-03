@@ -1,5 +1,7 @@
 @extends('letters.death.layout')
 
+@section('kop_compact', '1')
+
 @section('title', 'Surat Keterangan Kematian')
 @section('extra_css')
     @page { margin-top: .4cm; margin-bottom: .4cm; }

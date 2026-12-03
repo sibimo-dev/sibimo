@@ -213,39 +213,7 @@
 </head>
 <body>
 
-    <table class="kop">
-        <tr>
-            <td class="kop-logo">
-                <img src="{{ $logo ?? '' }}" alt="Logo Kabupaten Sleman">
-            </td>
-
-            <td class="kop-text">
-                <div class="kop-1">
-                    {{ $kop['line1'] ?? 'PEMERINTAH KABUPATEN SLEMAN' }}
-                </div>
-
-                <div class="kop-2">
-                    {{ $kop['line2'] ?? 'KAPANEWON NGEMPLAK' }}
-                </div>
-
-                <div class="kop-3">
-                    {{ $kop['line3'] ?? 'PEMERINTAH KALURAHAN BIMOMARTANI' }}
-                </div>
-
-                <div class="kop-aksara">
-                    <img src="{{ $kop['aksara'] ?? '' }}" alt="">
-                </div>
-
-                <div class="kop-info">
-                    {{ $kop['address'] ?? '' }}
-                </div>
-
-                <div class="kop-info">
-                    {{ $kop['contact'] ?? '' }}
-                </div>
-            </td>
-        </tr>
-    </table>
+    @include('letters.partials.kop-image', ['kopPreset' => 'general'])
 
     <div class="kop-line"></div>
 

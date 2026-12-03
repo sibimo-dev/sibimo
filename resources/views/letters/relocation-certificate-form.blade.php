@@ -132,18 +132,16 @@
         if (is_string($relRows)) $relRows = json_decode($relRows, true) ?: [];
     @endphp
     {{-- ===== KOP DUKCAPIL ===== --}}
-    <table class="kop-dukcapil">
-        <tr>
-            <td class="kop-logo"><img src="{{ $logo }}" alt="Logo Kabupaten Sleman"></td>
-            <td class="kop-text">
-                <div class="kopd-1">PEMERINTAH KABUPATEN SLEMAN</div>
-                <div class="kopd-2">DINAS KEPENDUDUKAN DAN PENCATATAN SIPIL</div>
-                <div class="kopd-info">Jalan KRT Pringgodiningrat No. 3 Beran, Tridadi, Sleman , DIY, 55511</div>
-                <div class="kopd-info">Telepon ( 0274 ) 868362, Faksimile ( 0274 ) 868945</div>
-                <div class="kopd-web">website : www.capil.slemankab.go.id, E-mail : dukcapil@slemankab.go.id</div>
-            </td>
-        </tr>
-    </table>
+    @include('letters.partials.kop-image', [
+        'kopPreset' => 'dukcapil_form',
+        'kop' => [
+            'line1'     => 'PEMERINTAH KABUPATEN SLEMAN',
+            'line2'     => 'DINAS KEPENDUDUKAN DAN PENCATATAN SIPIL',
+            'address'   => 'Jalan KRT Pringgodiningrat No. 3 Beran, Tridadi, Sleman , DIY, 55511',
+            'contact'   => 'Telepon ( 0274 ) 868362, Faksimile ( 0274 ) 868945',
+            'web_email' => 'website : www.capil.slemankab.go.id, E-mail : dukcapil@slemankab.go.id',
+        ],
+    ])
     <div class="kop-line"></div>
 
     @include('letters.region-grid', ['showHamlet' => true])

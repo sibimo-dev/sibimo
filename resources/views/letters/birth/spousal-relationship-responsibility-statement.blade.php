@@ -28,9 +28,9 @@
     <meta charset="utf-8">
     <title>Surat Pernyataan Tanggung Jawab Mutlak</title>
     <style>
-        @page { margin: 2cm; 1cm; 2cm; 1cm; }
+        @page { margin: 2cm 1cm 2cm 1cm; }
         body { margin: 0; font-family: "Times New Roman", Times, serif; font-size: 11pt; line-height: 1.3; color: #000; }
-        .title { text-align: center; font-weight: bold; font-size: 14pt; margin-bottom: 20pt; }
+        .title { text-align: center; font-weight: bold; font-size: 14pt; margin-bottom: 12pt; }
         .sec { font-weight: normal; margin-top: 8pt; }
         p { margin: 0; }
         table { border-collapse: collapse; }
@@ -41,14 +41,14 @@
         .para { margin-top: 8pt; text-align: justify; }
         table.cols { width: 100%; }
         table.cols td { width: 50%; vertical-align: top; text-align: center; }
-        .space { height: 40pt; }
+        .space { height: 32pt; }
         .line { display: inline-block; min-width: 130pt; border-bottom: 1px dashed #000; }
         table.know-wrap { width: 100%; page-break-inside: avoid; }
         table.know-wrap td { padding: 0; vertical-align: top; }
         td.know-offset { width: 33%; }
         table.know td { padding: 0; text-align: left; }
         table.know td.know-head { text-align: center; }
-        table.know td.know-space { height: 72pt; }
+        table.know td.know-space { height: 58pt; }
     </style>
 </head>
 <body>
@@ -97,7 +97,7 @@
         </tr>
     </table>
 
-    <table class="cols" style="margin-top: 16pt; page-break-inside: avoid;">
+    <table class="cols" style="margin-top: 10pt; page-break-inside: avoid;">
         <tr>
             <td>
                 Saksi I
@@ -115,7 +115,7 @@
     </table>
 
     {{-- Blok "Mengetahui": judul rata tengah di atas baris a.n LURAH, sisanya rata kiri --}}
-    <table class="know-wrap" style="margin-top: 20pt;">
+    <table class="know-wrap" style="margin-top: 12pt;">
         <tr>
             <td class="know-offset"></td>
             <td>
