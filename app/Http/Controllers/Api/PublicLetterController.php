@@ -13,6 +13,7 @@ use App\Models\StaffAssignment;
 use App\Services\DeathTemplateService;
 use App\Services\LetterPdfService;
 use App\Services\SignatureSpecimenNormalizer;
+use App\Support\AdditionalLetterTemplateCatalog;
 use App\Support\LetterNumberFormatter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -635,7 +636,10 @@ class PublicLetterController extends Controller
                 'field_label' => $field->field_label,
                 'field_key' => $field->field_key,
                 'field_type' => $field->field_type,
-                'is_required' => $field->is_required,
+                'is_required' => $type->code === 'SPTJMDK'
+                    && in_array($field->field_key, AdditionalLetterTemplateCatalog::OPTIONAL_BIRTH_STATEMENT_FIELDS, true)
+                        ? false
+                        : $field->is_required,
                 'options' => $field->options,
                 'sort_order' => $field->sort_order,
             ])->values(),
