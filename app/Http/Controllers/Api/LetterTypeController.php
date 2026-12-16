@@ -5,10 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\LetterType;
 use App\Models\LetterTypeDocument;
+use App\Models\LetterTypeField;
+use App\Support\AdditionalLetterTemplateCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use App\Models\LetterTypeField;
 
 class LetterTypeController extends Controller
 {
@@ -176,9 +177,18 @@ class LetterTypeController extends Controller
 
     public function fields(int $letterType_id): JsonResponse
     {
+        $letterType = LetterType::findOrFail($letterType_id);
         $fields = LetterTypeField::where('letter_type_id', $letterType_id)
             ->orderBy('sort_order')
             ->get();
+
+        if ($letterType->code === 'SPTJMDK') {
+            $fields->each(function (LetterTypeField $field): void {
+                if (in_array($field->field_key, AdditionalLetterTemplateCatalog::OPTIONAL_BIRTH_STATEMENT_FIELDS, true)) {
+                    $field->is_required = false;
+                }
+            });
+        }
 
         return response()->json([
             'success' => true,
