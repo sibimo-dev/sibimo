@@ -8,6 +8,16 @@
     $witnessOne = data_get($marriage_witnesses, 0, []);
     $witnessTwo = data_get($marriage_witnesses, 1, []);
 
+    // Tanggal perkawinan (opsional). Kosong -> tercetak titik-titik agar bisa ditulis tangan.
+    $marriageDateRaw = data_get($form, 'marriage_date');
+    try {
+        $marriageDate = $marriageDateRaw
+            ? \Carbon\Carbon::parse($marriageDateRaw)->locale('id')->translatedFormat('j F Y')
+            : null;
+    } catch (\Throwable $e) {
+        $marriageDate = (string) $marriageDateRaw; // format tak dikenali: cetak apa adanya
+    }
+
     $personRows = fn (array $p) => [
         'Nama' => $p['name'] ?? null,
         'NIK' => $p['nik'] ?? null,
@@ -75,7 +85,8 @@
 
     <p class="para">
         Sebagaimana tercantum dalam kartu keluarga ( KK ) Nomor {{ $applicant['kk_number'] ?? '' }}<br>
-        Yang perkawinannya belum tercatat sesuai peraturan perundang – undangan pada<br>
+        Yang perkawinannya belum tercatat sesuai peraturan perundang – undangan pada
+        {{ $marriageDate ?: '..............................' }}<br>
         ( sesuai UU perkawinan No 1 Th 1974 )
     </p>
 
