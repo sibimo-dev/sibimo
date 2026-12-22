@@ -15,6 +15,7 @@ use App\Models\StaffPerson;
 use App\Services\DeathTemplateService;
 use App\Services\LetterPdfService;
 use App\Services\SignatureSpecimenNormalizer;
+use App\Support\AdditionalLetterTemplateCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -784,11 +785,13 @@ class LetterRequestController extends Controller
         $errors = [];
         foreach ($fields as $field) {
             $value = $formData[$field->field_key] ?? null;
+            $optionalBirthStatementField = $letterType->code === 'SPTJMDK'
+                && in_array($field->field_key, AdditionalLetterTemplateCatalog::OPTIONAL_BIRTH_STATEMENT_FIELDS, true);
             // Form admin memiliki kontrak field lama/camelCase yang dinormalisasi
             // saat render PDF. Validasi kelengkapan tetap dilakukan oleh wizard
             // admin; jangan menolak request hanya karena key canonical lama tidak
             // ada di metadata tipe surat.
-            if ($field->is_required && ($value === null || $value === '') && ! $allowLegacyKeys) {
+            if ($field->is_required && ! $optionalBirthStatementField && ($value === null || $value === '') && ! $allowLegacyKeys) {
                 $errors["form_data.{$field->field_key}"] = "Field {$field->field_label} wajib diisi.";
                 continue;
             }

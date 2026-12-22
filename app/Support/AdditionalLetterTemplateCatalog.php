@@ -11,6 +11,20 @@ namespace App\Support;
  */
 final class AdditionalLetterTemplateCatalog
 {
+    /** @var list<string> */
+    public const OPTIONAL_BIRTH_STATEMENT_FIELDS = [
+        'nama_penolong_kelahiran',
+        'nik_penolong_kelahiran',
+        'tempat_lahir_penolong_kelahiran',
+        'tanggal_lahir_penolong_kelahiran',
+        'pekerjaan_penolong_kelahiran',
+        'alamat_penolong_kelahiran',
+        'nama_saksi_1',
+        'nik_saksi_1',
+        'nama_saksi_2',
+        'nik_saksi_2',
+    ];
+
     /** @return array<int, array<string, mixed>> */
     public static function all(): array
     {
@@ -157,16 +171,16 @@ final class AdditionalLetterTemplateCatalog
             self::field('Tanggal Lahir Ayah', 'tanggal_lahir_ayah', 'date', 'Data Ayah'),
             self::field('Pekerjaan Ayah', 'pekerjaan_ayah', 'text', 'Data Ayah'),
             self::field('Alamat Ayah', 'alamat_ayah', 'textarea', 'Data Ayah'),
-            self::field('Nama Penolong Kelahiran', 'nama_penolong_kelahiran', 'text', 'Data Penolong Kelahiran'),
-            self::field('NIK Penolong Kelahiran', 'nik_penolong_kelahiran', 'text', 'Data Penolong Kelahiran'),
-            self::field('Tempat Lahir Penolong Kelahiran', 'tempat_lahir_penolong_kelahiran', 'text', 'Data Penolong Kelahiran'),
-            self::field('Tanggal Lahir Penolong Kelahiran', 'tanggal_lahir_penolong_kelahiran', 'date', 'Data Penolong Kelahiran'),
-            self::field('Pekerjaan Penolong Kelahiran', 'pekerjaan_penolong_kelahiran', 'text', 'Data Penolong Kelahiran'),
-            self::field('Alamat Penolong Kelahiran', 'alamat_penolong_kelahiran', 'textarea', 'Data Penolong Kelahiran'),
-            self::field('Nama Saksi I', 'nama_saksi_1', 'text', 'Saksi I'),
-            self::field('NIK Saksi I', 'nik_saksi_1', 'text', 'Saksi I'),
-            self::field('Nama Saksi II', 'nama_saksi_2', 'text', 'Saksi II'),
-            self::field('NIK Saksi II', 'nik_saksi_2', 'text', 'Saksi II'),
+            self::field('Nama Penolong Kelahiran', 'nama_penolong_kelahiran', 'text', 'Data Penolong Kelahiran', false),
+            self::field('NIK Penolong Kelahiran', 'nik_penolong_kelahiran', 'text', 'Data Penolong Kelahiran', false),
+            self::field('Tempat Lahir Penolong Kelahiran', 'tempat_lahir_penolong_kelahiran', 'text', 'Data Penolong Kelahiran', false),
+            self::field('Tanggal Lahir Penolong Kelahiran', 'tanggal_lahir_penolong_kelahiran', 'date', 'Data Penolong Kelahiran', false),
+            self::field('Pekerjaan Penolong Kelahiran', 'pekerjaan_penolong_kelahiran', 'text', 'Data Penolong Kelahiran', false),
+            self::field('Alamat Penolong Kelahiran', 'alamat_penolong_kelahiran', 'textarea', 'Data Penolong Kelahiran', false),
+            self::field('Nama Saksi I', 'nama_saksi_1', 'text', 'Saksi I', false),
+            self::field('NIK Saksi I', 'nik_saksi_1', 'text', 'Saksi I', false),
+            self::field('Nama Saksi II', 'nama_saksi_2', 'text', 'Saksi II', false),
+            self::field('NIK Saksi II', 'nik_saksi_2', 'text', 'Saksi II', false),
         ];
     }
 
